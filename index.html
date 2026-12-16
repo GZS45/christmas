@@ -53,9 +53,8 @@
   .shape-row{display:flex;gap:6px}
   .mini-btn{flex:1;border:1px solid rgba(255,226,243,.13);border-radius:8px;background:rgba(255,255,255,.035);color:rgba(250,232,244,.68);font-size:10px;letter-spacing:.06em;padding:8px 4px;cursor:pointer;transition:.2s}
   .mini-btn.active,.mini-btn:hover{border-color:rgba(255,184,220,.55);background:rgba(255,166,210,.11);color:#fff0f8}
-  .wish-input{width:100%;height:37px;border:1px solid rgba(255,226,243,.15);border-radius:9px;background:rgba(255,255,255,.045);outline:none;color:#fff0f8;padding:0 11px;font-family:inherit;font-size:11px;letter-spacing:.04em;transition:.2s}
-  .wish-input:focus{border-color:rgba(255,179,216,.55);box-shadow:0 0 0 3px rgba(255,166,210,.07)}
-  .wish-input::placeholder{color:rgba(255,232,245,.3)}
+  .wish-fixed{width:100%;min-height:37px;border:1px solid rgba(255,205,231,.18);border-radius:10px;background:linear-gradient(110deg,rgba(255,190,222,.09),rgba(255,255,255,.035));display:flex;align-items:center;justify-content:center;gap:12px;color:#fff0f8;padding:0 11px;font-family:"Songti SC","STSong","Palatino Linotype",serif;font-size:12px;letter-spacing:.16em;text-shadow:0 0 15px rgba(255,166,210,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.045)}
+  .wish-ornament{font-family:Georgia,serif;font-size:9px;color:rgba(255,193,224,.82);text-shadow:0 0 10px rgba(255,157,211,.45)}
   .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:15px}
   .action{height:36px;border-radius:9px;border:1px solid rgba(255,220,239,.15);background:rgba(255,255,255,.045);color:rgba(255,239,248,.8);font-size:10px;letter-spacing:.08em;cursor:pointer;transition:transform .2s,background .2s,border .2s}
   .action:hover{transform:translateY(-1px);background:rgba(255,170,215,.13);border-color:rgba(255,190,225,.4)}
@@ -218,12 +217,12 @@
   @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
   @keyframes panelIn{from{opacity:0;transform:translate(16px,-48%)}to{opacity:1;transform:translate(0,-50%)}}
   @media(max-width:900px){.panel{width:238px;right:14px;padding:17px 15px}.topbar{left:20px}.side-note{left:20px}.title{font-size:clamp(30px,4vw,40px)}}
-  @media(max-width:650px){.topbar{top:18px}.title{font-size:28px;margin:11px 0 7px}.title::after{width:52px;margin-top:8px}.subtitle{font-size:10px;letter-spacing:.08em}.side-note{display:none}.panel{top:auto;bottom:12px;left:12px;right:12px;width:auto;transform:none;padding:13px 14px;border-radius:15px}.panel-head{margin-bottom:9px}.panel-title{font-size:14px;margin-bottom:8px}.section{margin-top:9px}.section-label{margin-bottom:6px}.swatch{width:21px;height:21px}.wish-input{height:32px}.actions{margin-top:9px}.action{height:32px}.panel-foot{margin-top:9px;padding-top:8px}.hint{display:none}.intro-title{font-size:20px}}
+  @media(max-width:650px){.topbar{top:18px}.title{font-size:28px;margin:11px 0 7px}.title::after{width:52px;margin-top:8px}.subtitle{font-size:10px;letter-spacing:.08em}.side-note{display:none}.panel{top:auto;bottom:12px;left:12px;right:12px;width:auto;transform:none;padding:13px 14px;border-radius:15px}.panel-head{margin-bottom:9px}.panel-title{font-size:14px;margin-bottom:8px}.section{margin-top:9px}.section-label{margin-bottom:6px}.swatch{width:21px;height:21px}.wish-fixed{min-height:32px;font-size:12px}.actions{margin-top:9px}.action{height:32px}.panel-foot{margin-top:9px;padding-top:8px}.hint{display:none}.intro-title{font-size:20px}}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
 
 @media(pointer:coarse){.grain{display:none}.panel,.toast{-webkit-backdrop-filter:none;backdrop-filter:none}.panel{background:rgba(25,19,43,.94)}.action,.mini-btn{min-height:36px}}
 #controlsToggle{display:none}
-@media(max-width:650px){#controlsToggle{display:block;position:fixed;z-index:8;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));border:1px solid #f6c9df66;border-radius:22px;padding:10px 16px;background:#261d39;color:#ffe9f4;font-size:13px}.panel{display:none;bottom:calc(58px + env(safe-area-inset-bottom));max-height:65vh;overflow:auto}.panel.mobile-open{display:block}.santa-delivery{bottom:52px;width:min(270px,65vw);height:132px}.santa-bubble{left:4px;width:min(250px,65vw);font-size:11px}.snowfolk{display:block;width:25vw;right:8px;bottom:52px}.wish-input{font-size:16px}}
+@media(max-width:650px){#controlsToggle{display:block;position:fixed;z-index:8;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));border:1px solid #f6c9df66;border-radius:22px;padding:10px 16px;background:#261d39;color:#ffe9f4;font-size:13px}.panel{display:none;bottom:calc(58px + env(safe-area-inset-bottom));max-height:65vh;overflow:auto}.panel.mobile-open{display:block}.santa-delivery{bottom:52px;width:min(270px,65vw);height:132px}.santa-bubble{left:4px;width:min(250px,65vw);font-size:11px}.snowfolk{display:block;width:25vw;right:8px;bottom:52px}.wish-fixed{font-size:12px}}
 @media(max-height:500px) and (min-width:651px){.panel{max-height:88vh;overflow:auto}.santa-delivery{width:29vw}.snowfolk{width:13vw}.topbar{top:10px}}
 
 /* Preview-safe: actual rendered still stays visible until a frame succeeds. */
@@ -332,15 +331,18 @@ body:not(.live-render) .topbar,body:not(.live-render) .side-note,body:not(.live-
     </div>
   </div>
   <div class="section">
-    <div class="section-label"><span>03 / 写下一句祝福</span><span>✦</span></div>
-    <input class="wish-input" id="wishInput" maxlength="22" value="愿你被温柔照亮" placeholder="写下你的圣诞祝福…" />
+    <div class="section-label"><span>03 / 一句固定祝福</span><span>✦</span></div>
+    <div class="wish-fixed" aria-label="固定祝福">
+      <span class="wish-ornament">✦</span>
+      <span>愿你被温柔照亮</span>
+      <span class="wish-ornament">✦</span>
+    </div>
   </div>
   <div class="actions">
     <button class="action" id="scatterBtn">✧ 星尘散开</button>
     <button class="action" id="fireBtn">✦ 烟花绽放</button>
     <button class="action" id="restartBtn">重新点亮</button>
     <button class="action" id="posterBtn">保存海报 ↓</button>
-    <button class="action primary" id="applyBtn">把这句祝福挂上树</button>
   </div>
   <div class="panel-foot"><span>拖动旋转 · 双指或滚轮缩放 · 点击放烟花</span><button class="sound-btn" id="soundBtn">♫ 声音 OFF</button></div>
 </aside>
@@ -368,7 +370,8 @@ const smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 let W=innerWidth,H=innerHeight,DPR=1,frame=0,last=0,elapsed=0;
 let wallStart=performance.now();
 let rotY=-.28,rotX=-.075,targetRotY=rotY,zoom=1,targetZoom=1;
-let reveal=0,scatter=0,scatterTarget=0,shape=0,theme=0,customWish='愿你被温柔照亮';
+let reveal=0,scatter=0,scatterTarget=0,shape=0,theme=0;
+const customWish='愿你被温柔照亮';
 let isDragging=false,dragMoved=0,lastX=0,lastY=0,autoRotate=true;
 let soundOn=false,audioCtx=null,soundTimer=null;
 const themes=[
@@ -747,14 +750,11 @@ document.getElementById('controlsToggle').addEventListener('click',e=>{const ope
 const pointers=new Map();let pinchDistance=0,hadPinch=false,rotateTimer;
 function distance(){const p=[...pointers.values()];return Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)}
 canvas.addEventListener('pointerdown',e=>{clearTimeout(rotateTimer);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});try{canvas.setPointerCapture(e.pointerId)}catch(_){};autoRotate=false;isDragging=true;canvas.classList.add('dragging');if(pointers.size===1){dragMoved=0;hadPinch=false}if(pointers.size===2){hadPinch=true;pinchDistance=distance()}});
-canvas.addEventListener('pointermove',e=>{const old=pointers.get(e.pointerId);if(!old)return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2){const d=distance();if(pinchDistance>0)targetZoom=clamp(targetZoom*d/pinchDistance,.72,1.42);pinchDistance=d;return}if(pointers.size!==1)return;const dx=e.clientX-old.x,dy=e.clientY-old.y;dragMoved+=Math.abs(dx)+Math.abs(dy);targetRotY+=dx*.008;rotX=clamp(rotX+dy*.003,-.42,.35)});
+canvas.addEventListener('pointermove',e=>{const old=pointers.get(e.pointerId);if(!old)return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2){const d=distance();if(pinchDistance>0)targetZoom=clamp(targetZoom*d/pinchDistance,.72,1.42);pinchDistance=d;return}if(pointers.size!==1)return;const dx=e.clientX-old.x,dy=e.clientY-old.y;dragMoved+=Math.abs(dx)+Math.abs(dy);targetRotY-=dx*.008;rotX=clamp(rotX+dy*.003,-.42,.35)});
 function endPointer(e,cancelled=false){if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(pointers.size)return;isDragging=false;canvas.classList.remove('dragging');if(!cancelled&&!hadPinch&&dragMoved<7){burst(e.clientX,e.clientY,.85,'click');if(clickRipples.length<6)clickRipples.push({x:e.clientX,y:e.clientY,age:0,life:.72,color:themes[theme].glow})}rotateTimer=setTimeout(()=>{autoRotate=true},1800)}
 canvas.addEventListener('pointerup',e=>endPointer(e));canvas.addEventListener('pointercancel',e=>endPointer(e,true));canvas.addEventListener('lostpointercapture',e=>endPointer(e,true));
 canvas.addEventListener('wheel',e=>{e.preventDefault();targetZoom=clamp(targetZoom+(e.deltaY>0?-.07:.07),.72,1.42)},{passive:false});
 function showToast(text){const el=document.getElementById('toast');el.textContent=text;el.classList.add('show');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>el.classList.remove('show'),1900)}
-function applyWish(){customWish=(document.getElementById('wishInput').value.trim()||'愿你被温柔照亮').slice(0,22);showToast('这句祝福，已经挂在树上 ✦');burst(treeCX(),H*.32,.65,'soft')}
-document.getElementById('applyBtn').addEventListener('click',applyWish);
-document.getElementById('wishInput').addEventListener('keydown',e=>{if(e.key==='Enter')applyWish()});
 document.getElementById('scatterBtn').addEventListener('click',()=>{scatterTarget=scatterTarget>.5?0:1;document.getElementById('scatterBtn').textContent=scatterTarget>.5?'✧ 粒子归来':'✧ 星尘散开';if(scatterTarget<.5)showToast('星尘正在回到树的形状')});
 document.getElementById('fireBtn').addEventListener('click',()=>{burst(treeCX(),H*.34,1.25,'show');burst(W*.36,H*.43,.72,'show');burst(W*.59,H*.46,.72,'show');showToast('给冬夜放一场小小的烟花 ✦')});
 document.getElementById('restartBtn').addEventListener('click',()=>{wallStart=performance.now();elapsed=0;reveal=0;scatterTarget=0;scatter=0;targetRotY=-.28;rotY=-.28;document.getElementById('intro').classList.remove('hidden');document.getElementById('hint').style.opacity=0;showToast('星光正在重新汇聚…')});
@@ -765,8 +765,8 @@ document.querySelectorAll('.mini-btn').forEach(btn=>btn.addEventListener('click'
 function chime(){if(!audioCtx||audioCtx.state!=='running')return;const notes=[659.25,783.99,987.77,783.99,880,1174.66];let start=audioCtx.currentTime;notes.forEach((hz,i)=>{let osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();osc.type='sine';osc.frequency.value=hz;filter.type='lowpass';filter.frequency.value=2600;gain.gain.setValueAtTime(.0001,start+i*.34);gain.gain.exponentialRampToValueAtTime(.035,start+i*.34+.035);gain.gain.exponentialRampToValueAtTime(.0001,start+i*.34+.62);osc.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);osc.start(start+i*.34);osc.stop(start+i*.34+.68)})}
 document.getElementById('soundBtn').addEventListener('click',async()=>{const b=document.getElementById('soundBtn');if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(!soundOn){await audioCtx.resume();soundOn=true;b.textContent='♫ 声音 ON';b.classList.add('on');chime();soundTimer=setInterval(chime,4300)}else{soundOn=false;b.textContent='♫ 声音 OFF';b.classList.remove('on');clearInterval(soundTimer);await audioCtx.suspend()}});
 // Restore a small amount of local preference without sending anything anywhere.
-try{const saved=JSON.parse(localStorage.getItem('winter-letter-settings')||'{}');if(Number.isInteger(saved.theme)&&saved.theme>=0&&saved.theme<themes.length){theme=saved.theme;document.querySelectorAll('.swatch').forEach(x=>x.classList.toggle('active',+x.dataset.theme===theme));document.getElementById('themeName').textContent=themes[theme].name;rebuildBackgroundCache()}if(typeof saved.wish==='string'&&saved.wish.length){customWish=saved.wish;document.getElementById('wishInput').value=customWish}}catch(e){}
-setInterval(()=>{try{localStorage.setItem('winter-letter-settings',JSON.stringify({theme,wish:customWish}))}catch(e){}},2200);
+try{const saved=JSON.parse(localStorage.getItem('winter-letter-settings')||'{}');if(Number.isInteger(saved.theme)&&saved.theme>=0&&saved.theme<themes.length){theme=saved.theme;document.querySelectorAll('.swatch').forEach(x=>x.classList.toggle('active',+x.dataset.theme===theme));document.getElementById('themeName').textContent=themes[theme].name;rebuildBackgroundCache()}}catch(e){}
+setInterval(()=>{try{localStorage.setItem('winter-letter-settings',JSON.stringify({theme}))}catch(e){}},2200);
 })();
 
 // Character reactions are independent from the tree/firework system.
