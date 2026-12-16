@@ -54,6 +54,7 @@
   .mini-btn{flex:1;border:1px solid rgba(255,226,243,.13);border-radius:8px;background:rgba(255,255,255,.035);color:rgba(250,232,244,.68);font-size:10px;letter-spacing:.06em;padding:8px 4px;cursor:pointer;transition:.2s}
   .mini-btn.active,.mini-btn:hover{border-color:rgba(255,184,220,.55);background:rgba(255,166,210,.11);color:#fff0f8}
   .wish-fixed{width:100%;min-height:37px;border:1px solid rgba(255,205,231,.18);border-radius:10px;background:linear-gradient(110deg,rgba(255,190,222,.09),rgba(255,255,255,.035));display:flex;align-items:center;justify-content:center;gap:12px;color:#fff0f8;padding:0 11px;font-family:"Songti SC","STSong","Palatino Linotype",serif;font-size:12px;letter-spacing:.16em;text-shadow:0 0 15px rgba(255,166,210,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.045)}
+  .wish-fixed>span:not(.wish-ornament){font-family:Georgia,"Times New Roman",serif;font-size:13px;font-weight:500;letter-spacing:.12em}
   .wish-ornament{font-family:Georgia,serif;font-size:9px;color:rgba(255,193,224,.82);text-shadow:0 0 10px rgba(255,157,211,.45)}
   .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:15px}
   .action{height:36px;border-radius:9px;border:1px solid rgba(255,220,239,.15);background:rgba(255,255,255,.045);color:rgba(255,239,248,.8);font-size:10px;letter-spacing:.08em;cursor:pointer;transition:transform .2s,background .2s,border .2s}
@@ -332,9 +333,9 @@ body:not(.live-render) .topbar,body:not(.live-render) .side-note,body:not(.live-
   </div>
   <div class="section">
     <div class="section-label"><span>03 / 一句固定祝福</span><span>✦</span></div>
-    <div class="wish-fixed" aria-label="固定祝福">
+    <div class="wish-fixed" aria-label="Merry Christmas greeting">
       <span class="wish-ornament">✦</span>
-      <span>愿你被温柔照亮</span>
+      <span>Merry Christmas</span>
       <span class="wish-ornament">✦</span>
     </div>
   </div>
@@ -371,7 +372,7 @@ let W=innerWidth,H=innerHeight,DPR=1,frame=0,last=0,elapsed=0,sceneStarted=false
 let wallStart=performance.now();
 let rotY=-.28,rotX=-.075,targetRotY=rotY,zoom=1,targetZoom=1;
 let reveal=0,scatter=0,scatterTarget=0,shape=0,theme=0;
-const customWish='愿你被温柔照亮';
+const customWish='Merry Christmas';
 let isDragging=false,dragMoved=0,lastX=0,lastY=0,autoRotate=true;
 let soundOn=false,audioUnlocked=false,audioCtx=null,soundTimer=null,fireworkNoiseBuffer=null,fireworkReverb=null,fireworkWetGain=null;
 const themes=[
@@ -818,7 +819,13 @@ function burst(x,y,power=1,mode='show'){
  }
 }
 function drawComet(t){if(t>5.5)return;let p=smooth(.7,5.3,t);let x=lerp(W*.18,treeCX(),p),y=lerp(H*.72,H*.15,p)-Math.sin(p*Math.PI)*H*.08;ctx.save();ctx.globalCompositeOperation='lighter';drawSprite(x,y,76,glowSprites[theme],.82);ctx.globalAlpha=1;ctx.strokeStyle=hexToRgba(themes[theme].ribbon,.78);ctx.lineWidth=2;ctx.shadowBlur=0;ctx.beginPath();ctx.moveTo(x-90*(1-p),y+60*(1-p));ctx.quadraticCurveTo(x-38,y+32,x,y);ctx.stroke();ctx.globalAlpha=.24;ctx.lineWidth=6;ctx.stroke();ctx.restore()}
-function drawText(t){let a=smooth(2.2,5.3,t);ctx.save();ctx.globalAlpha=a;ctx.textAlign='center';ctx.fillStyle='rgba(255,236,247,.84)';ctx.font='400 11px "Songti SC","STSong",serif';ctx.letterSpacing='3px';ctx.shadowColor='rgba(255,171,217,.35)';ctx.shadowBlur=16;ctx.fillText(customWish||'愿你被温柔照亮',treeCX(),(W<=650?H*.69:H*.9));ctx.shadowBlur=0;ctx.fillStyle='rgba(255,226,241,.38)';ctx.font='9px Georgia,serif';ctx.letterSpacing='5px';ctx.fillText('MERRY CHRISTMAS',treeCX(),(W<=650?H*.72:H*.935));ctx.restore()}
+function drawText(t){
+ const a=smooth(2.2,5.3,t);ctx.save();ctx.globalAlpha=a;ctx.textAlign='center';
+ ctx.fillStyle='rgba(255,236,247,.9)';ctx.font='500 15px Georgia,"Times New Roman",serif';
+ ctx.letterSpacing='2px';ctx.shadowColor='rgba(255,171,217,.42)';ctx.shadowBlur=18;
+ ctx.fillText(customWish,treeCX(),(W<=650?H*.70:H*.9));
+ ctx.restore();
+}
 function render(now){
  if(document.hidden)return;
  try{
