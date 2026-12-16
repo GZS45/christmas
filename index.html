@@ -373,7 +373,7 @@ let rotY=-.28,rotX=-.075,targetRotY=rotY,zoom=1,targetZoom=1;
 let reveal=0,scatter=0,scatterTarget=0,shape=0,theme=0;
 const customWish='愿你被温柔照亮';
 let isDragging=false,dragMoved=0,lastX=0,lastY=0,autoRotate=true;
-let soundOn=false,audioUnlocked=false,audioCtx=null,soundTimer=null,fireworkNoiseBuffer=null;
+let soundOn=false,audioUnlocked=false,audioCtx=null,soundTimer=null,fireworkNoiseBuffer=null,fireworkReverb=null,fireworkWetGain=null;
 const themes=[
  {name:'玫瑰星云',colors:['#f07db7','#ffb9dc','#f7d5e9','#ffe9f4','#e9a0c9'],orn:['#ffd2e6','#f2b6d5','#fff0f7','#e9a0c9'],glow:'#f28bc5',ribbon:'#ffd4eb',star:'#fff0f7',aurora:'#c77bb8'},
  {name:'香槟金',colors:['#bd8b4d','#e6c58c','#fff0c8','#f8dfaa','#d8ad70'],orn:['#fff0c8','#e3bd7b','#f7dfb0','#c48e4e'],glow:'#e8c58b',ribbon:'#fff0c8',star:'#fff4d5',aurora:'#a77c69'},
@@ -781,36 +781,105 @@ document.querySelectorAll('.swatch').forEach(btn=>btn.addEventListener('click',(
 document.querySelectorAll('.mini-btn').forEach(btn=>btn.addEventListener('click',()=>{shape=+btn.dataset.shape;document.querySelectorAll('.mini-btn').forEach(x=>x.classList.toggle('active',x===btn));buildTree();reveal=1;showToast(['经典冷杉已点亮','星河旋涡已展开','心愿之树已成形'][shape])}));
 // Original synthesized bells and firework foley. Audio is created only after an explicit user gesture.
 function ensureFireworkNoise(){
- if(!audioCtx||fireworkNoiseBuffer)return;
- const length=Math.floor(audioCtx.sampleRate*.9),buffer=audioCtx.createBuffer(1,length,audioCtx.sampleRate),data=buffer.getChannelData(0);
- let seed=0x5a17;for(let i=0;i<length;i++){seed=(seed*1664525+1013904223)>>>0;data[i]=((seed/4294967296)*2-1)*(.78+.22*Math.sin(i*.013))}
- fireworkNoiseBuffer=buffer;
+ if(!audioCtx)return;
+ if(!fireworkNoiseBuffer){
+  const length=Math.floor(audioCtx.sampleRate*1.35),buffer=audioCtx.createBuffer(1,length,audioCtx.sampleRate),data=buffer.getChannelData(0);
+  let seed=0x5a17;
+  for(let i=0;i<length;i++){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+   const white=(seed/4294967296)*2-1;
+   data[i]=white*(.82+.18*Math.sin(i*.009));
+  }
+  fireworkNoiseBuffer=buffer;
+ }
+ if(!fireworkReverb){
+  const length=Math.floor(audioCtx.sampleRate*1.65),ir=audioCtx.createBuffer(2,length,audioCtx.sampleRate);
+  for(let ch=0;ch<2;ch++){
+   const data=ir.getChannelData(ch);
+   let seed=0x91e10da5+ch*7919;
+   for(let i=0;i<length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const decay=Math.pow(1-i/length,3.1);
+    data[i]=((seed/4294967296)*2-1)*decay*.34;
+   }
+  }
+  fireworkReverb=audioCtx.createConvolver();
+  fireworkReverb.buffer=ir;
+  const tone=audioCtx.createBiquadFilter();tone.type='lowpass';tone.frequency.value=7200;tone.Q.value=.35;
+  fireworkWetGain=audioCtx.createGain();fireworkWetGain.gain.value=.19;
+  fireworkReverb.connect(tone);tone.connect(fireworkWetGain);fireworkWetGain.connect(audioCtx.destination);
+ }
 }
 function playFireworkSound(x=innerWidth*.5,y=innerHeight*.45,level=1){
  if(!soundOn||!audioCtx||audioCtx.state!=='running')return;
  ensureFireworkNoise();
- const t=audioCtx.currentTime,pan=clamp((x/Math.max(1,W)-.5)*1.25,-.8,.8);
- const master=audioCtx.createGain();master.gain.setValueAtTime(.0001,t);master.gain.exponentialRampToValueAtTime(.72*level,t+.012);master.gain.exponentialRampToValueAtTime(.0001,t+.78);
+ const t=audioCtx.currentTime,pan=clamp((x/Math.max(1,W)-.5)*1.35,-.88,.88);
+ const bus=audioCtx.createGain();bus.gain.value=.82*level;
  const panner=audioCtx.createStereoPanner?audioCtx.createStereoPanner():null;
- if(panner){panner.pan.setValueAtTime(pan,t);master.connect(panner);panner.connect(audioCtx.destination)}else master.connect(audioCtx.destination);
- const boom=audioCtx.createOscillator(),boomGain=audioCtx.createGain(),boomFilter=audioCtx.createBiquadFilter();
- boom.type='sine';boom.frequency.setValueAtTime(92,t);boom.frequency.exponentialRampToValueAtTime(38,t+.34);
- boomFilter.type='lowpass';boomFilter.frequency.setValueAtTime(220,t);boomFilter.frequency.exponentialRampToValueAtTime(85,t+.34);
- boomGain.gain.setValueAtTime(.0001,t);boomGain.gain.exponentialRampToValueAtTime(.16*level,t+.014);boomGain.gain.exponentialRampToValueAtTime(.0001,t+.42);
- boom.connect(boomFilter);boomFilter.connect(boomGain);boomGain.connect(master);boom.start(t);boom.stop(t+.44);
- const noise=audioCtx.createBufferSource(),high=audioCtx.createBiquadFilter(),low=audioCtx.createBiquadFilter(),noiseGain=audioCtx.createGain();
- noise.buffer=fireworkNoiseBuffer;high.type='highpass';high.frequency.setValueAtTime(240,t);high.frequency.exponentialRampToValueAtTime(900,t+.48);
- low.type='lowpass';low.frequency.setValueAtTime(5200,t);low.frequency.exponentialRampToValueAtTime(2100,t+.62);
- noiseGain.gain.setValueAtTime(.0001,t);noiseGain.gain.exponentialRampToValueAtTime(.105*level,t+.018);noiseGain.gain.exponentialRampToValueAtTime(.0001,t+.68);
- noise.connect(high);high.connect(low);low.connect(noiseGain);noiseGain.connect(master);noise.start(t);noise.stop(t+.7);
- for(let i=0;i<6;i++){
-  const at=t+.055+i*.052+Math.random()*.025,src=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();
-  src.buffer=fireworkNoiseBuffer;src.playbackRate.setValueAtTime(1.5+Math.random()*2.2,at);
-  filter.type='bandpass';filter.frequency.setValueAtTime(1500+Math.random()*3000,at);filter.Q.value=.7+Math.random()*1.4;
-  gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(.018*level,at+.006);gain.gain.exponentialRampToValueAtTime(.0001,at+.095);
-  src.connect(filter);filter.connect(gain);gain.connect(master);src.start(at);src.stop(at+.11);
+ if(panner){panner.pan.setValueAtTime(pan,t);bus.connect(panner);panner.connect(audioCtx.destination);panner.connect(fireworkReverb)}
+ else{bus.connect(audioCtx.destination);bus.connect(fireworkReverb)}
+ function envelope(g,at,peak,attack,release){
+  g.gain.setValueAtTime(.0001,at);
+  g.gain.exponentialRampToValueAtTime(Math.max(.0002,peak*level),at+attack);
+  g.gain.exponentialRampToValueAtTime(.0001,at+release);
  }
- setTimeout(()=>{try{master.disconnect();if(panner)panner.disconnect()}catch(_){}},950);
+ function noiseLayer(at,duration,filterType,f0,f1,peak,attack,q=1,rate=1){
+  const src=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();
+  src.buffer=fireworkNoiseBuffer;src.playbackRate.setValueAtTime(rate,at);
+  filter.type=filterType;filter.frequency.setValueAtTime(f0,at);
+  filter.frequency.exponentialRampToValueAtTime(Math.max(40,f1),at+duration);filter.Q.value=q;
+  envelope(gain,at,peak,attack,duration);
+  src.connect(filter);filter.connect(gain);gain.connect(bus);src.start(at);src.stop(at+duration+.015);
+ }
+ // 1) Ascending launch: airy rush plus a fine rising whistle.
+ noiseLayer(t,.31,'bandpass',620,3400,.052,.045,.72,.82);
+ const whistle=audioCtx.createOscillator(),whistleFilter=audioCtx.createBiquadFilter(),whistleGain=audioCtx.createGain();
+ whistle.type='sine';whistle.frequency.setValueAtTime(510,t);
+ whistle.frequency.exponentialRampToValueAtTime(1320,t+.235);
+ whistle.frequency.exponentialRampToValueAtTime(790,t+.39);
+ whistleFilter.type='lowpass';whistleFilter.frequency.value=2300;
+ envelope(whistleGain,t+.012,.026,.055,.39);
+ whistle.connect(whistleFilter);whistleFilter.connect(whistleGain);whistleGain.connect(bus);
+ whistle.start(t);whistle.stop(t+.405);
+ // 2) A rounded low-frequency report and a short broadband impact.
+ const hit=t+.255;
+ noiseLayer(hit,.43,'lowpass',5600,260,.19,.004,.48,.94);
+ const boom=audioCtx.createOscillator(),boomFilter=audioCtx.createBiquadFilter(),boomGain=audioCtx.createGain();
+ boom.type='sine';boom.frequency.setValueAtTime(78,hit);
+ boom.frequency.exponentialRampToValueAtTime(34,hit+.39);
+ boomFilter.type='lowpass';boomFilter.frequency.setValueAtTime(190,hit);
+ boomFilter.frequency.exponentialRampToValueAtTime(72,hit+.38);
+ envelope(boomGain,hit,.19,.008,.42);
+ boom.connect(boomFilter);boomFilter.connect(boomGain);boomGain.connect(bus);
+ boom.start(hit);boom.stop(hit+.44);
+ const body=audioCtx.createOscillator(),bodyGain=audioCtx.createGain();
+ body.type='triangle';body.frequency.setValueAtTime(118,hit+.012);
+ body.frequency.exponentialRampToValueAtTime(54,hit+.22);
+ envelope(bodyGain,hit+.012,.052,.006,.25);
+ body.connect(bodyGain);bodyGain.connect(bus);body.start(hit+.012);body.stop(hit+.27);
+ // 3) Irregular crackles: small, bright fragments instead of one flat burst of noise.
+ for(let i=0;i<15;i++){
+  const at=hit+.035+Math.random()*.43,duration=.045+Math.random()*.075;
+  const src=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();
+  src.buffer=fireworkNoiseBuffer;src.playbackRate.setValueAtTime(1.25+Math.random()*2.6,at);
+  filter.type='bandpass';filter.frequency.setValueAtTime(1750+Math.random()*3900,at);
+  filter.Q.value=1.1+Math.random()*2.1;
+  envelope(gain,at,.014+Math.random()*.022,.003,duration);
+  src.connect(filter);filter.connect(gain);gain.connect(bus);src.start(at);src.stop(at+duration+.01);
+ }
+ // 4) A delicate, spatially scattered glitter tail.
+ const sparkleHz=[1480,1760,2130,2510,2960,3480,3970];
+ sparkleHz.forEach((hz,i)=>{
+  const at=hit+.12+i*.065+Math.random()*.045,duration=.34+Math.random()*.34;
+  const osc=audioCtx.createOscillator(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();
+  osc.type=i%3===0?'triangle':'sine';
+  osc.frequency.setValueAtTime(hz*(.985+Math.random()*.03),at);
+  osc.detune.setValueAtTime((Math.random()-.5)*16,at);
+  filter.type='lowpass';filter.frequency.value=5600;
+  envelope(gain,.0001+at,.009+Math.random()*.006,.012,duration);
+  osc.connect(filter);filter.connect(gain);gain.connect(bus);osc.start(at);osc.stop(at+duration+.02);
+ });
+ setTimeout(()=>{try{bus.disconnect();if(panner)panner.disconnect()}catch(_){}},2300);
 }
 function chime(){if(!audioCtx||audioCtx.state!=='running')return;const notes=[659.25,783.99,987.77,783.99,880,1174.66];let start=audioCtx.currentTime;notes.forEach((hz,i)=>{let osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();osc.type='sine';osc.frequency.value=hz;filter.type='lowpass';filter.frequency.value=2600;gain.gain.setValueAtTime(.0001,start+i*.34);gain.gain.exponentialRampToValueAtTime(.035,start+i*.34+.035);gain.gain.exponentialRampToValueAtTime(.0001,start+i*.34+.62);osc.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);osc.start(start+i*.34);osc.stop(start+i*.34+.68)})}
 document.getElementById('soundBtn').addEventListener('click',async()=>{const b=document.getElementById('soundBtn');if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(!soundOn){await audioCtx.resume();ensureFireworkNoise();soundOn=true;audioUnlocked=true;b.textContent='♫ 音效 ON';b.classList.add('on');chime();clearInterval(soundTimer);soundTimer=setInterval(chime,4300)}else{soundOn=false;b.textContent='♫ 音效 OFF';b.classList.remove('on');clearInterval(soundTimer);await audioCtx.suspend()}});
