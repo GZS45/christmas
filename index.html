@@ -373,7 +373,7 @@ let rotY=-.28,rotX=-.075,targetRotY=rotY,zoom=1,targetZoom=1;
 let reveal=0,scatter=0,scatterTarget=0,shape=0,theme=0;
 const customWish='愿你被温柔照亮';
 let isDragging=false,dragMoved=0,lastX=0,lastY=0,autoRotate=true;
-let soundOn=false,audioCtx=null,soundTimer=null;
+let soundOn=false,audioCtx=null,soundTimer=null,fireworkNoiseBuffer=null;
 const themes=[
  {name:'玫瑰星云',colors:['#f07db7','#ffb9dc','#f7d5e9','#ffe9f4','#e9a0c9'],orn:['#ffd2e6','#f2b6d5','#fff0f7','#e9a0c9'],glow:'#f28bc5',ribbon:'#ffd4eb',star:'#fff0f7',aurora:'#c77bb8'},
  {name:'香槟金',colors:['#bd8b4d','#e6c58c','#fff0c8','#f8dfaa','#d8ad70'],orn:['#fff0c8','#e3bd7b','#f7dfb0','#c48e4e'],glow:'#e8c58b',ribbon:'#fff0c8',star:'#fff4d5',aurora:'#a77c69'},
@@ -724,6 +724,7 @@ function drawClickRipples(dt){
 function burst(x,y,power=1,mode='show'){
  const isClick=mode==='click',now=performance.now();
  if(isClick){if(now-lastClickBurstAt<320)return;lastClickBurstAt=now}
+ if(isClick)playFireworkSound(x,y,.82);
  const room=Math.max(0,FIREWORK_LIMIT-fireworks.length);
  const wanted=isClick?22:(mode==='soft'?26:68),count=Math.min(wanted,room),cols=themes[theme].colors;
  for(let i=0;i<count;i++){
@@ -773,14 +774,46 @@ canvas.addEventListener('pointerup',e=>endPointer(e));canvas.addEventListener('p
 canvas.addEventListener('wheel',e=>{e.preventDefault();targetZoom=clamp(targetZoom+(e.deltaY>0?-.07:.07),.72,1.42)},{passive:false});
 function showToast(text){const el=document.getElementById('toast');el.textContent=text;el.classList.add('show');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>el.classList.remove('show'),1900)}
 document.getElementById('scatterBtn').addEventListener('click',()=>{scatterTarget=scatterTarget>.5?0:1;document.getElementById('scatterBtn').textContent=scatterTarget>.5?'✧ 粒子归来':'✧ 星尘散开';if(scatterTarget<.5)showToast('星尘正在回到树的形状')});
-document.getElementById('fireBtn').addEventListener('click',()=>{burst(treeCX(),H*.34,1.25,'show');burst(W*.36,H*.43,.72,'show');burst(W*.59,H*.46,.72,'show');showToast('给冬夜放一场小小的烟花 ✦')});
+document.getElementById('fireBtn').addEventListener('click',()=>{burst(treeCX(),H*.34,1.25,'show');burst(W*.36,H*.43,.72,'show');burst(W*.59,H*.46,.72,'show');playFireworkSound(treeCX(),H*.34,1.08);setTimeout(()=>playFireworkSound(W*.36,H*.43,.68),130);setTimeout(()=>playFireworkSound(W*.59,H*.46,.68),260);showToast('给冬夜放一场小小的烟花 ✦')});
 document.getElementById('restartBtn').addEventListener('click',()=>{wallStart=performance.now();elapsed=0;reveal=0;activeParticleCount=0;scatterTarget=0;scatter=0;targetRotY=-.28;rotY=-.28;document.getElementById('intro').classList.remove('hidden');document.getElementById('hint').style.opacity=0;showToast('星光正在重新汇聚…')});
 document.getElementById('posterBtn').addEventListener('click',()=>{const a=document.createElement('a');a.download='星光来信_圣诞树.png';a.href=canvas.toDataURL('image/png');a.click();showToast('海报已为你准备好 ✦')});
 document.querySelectorAll('.swatch').forEach(btn=>btn.addEventListener('click',()=>{theme=+btn.dataset.theme;document.querySelectorAll('.swatch').forEach(x=>x.classList.toggle('active',x===btn));document.getElementById('themeName').textContent=themes[theme].name;rebuildBackgroundCache();auroraLastTime=-Infinity;showToast('换一束星光，换一种心情') }));
 document.querySelectorAll('.mini-btn').forEach(btn=>btn.addEventListener('click',()=>{shape=+btn.dataset.shape;document.querySelectorAll('.mini-btn').forEach(x=>x.classList.toggle('active',x===btn));buildTree();reveal=1;showToast(['经典冷杉已点亮','星河旋涡已展开','心愿之树已成形'][shape])}));
-// Soft, original synthesized bell tones; audio starts only after explicit user action.
+// Original synthesized bells and firework foley. Audio is created only after an explicit user gesture.
+function ensureFireworkNoise(){
+ if(!audioCtx||fireworkNoiseBuffer)return;
+ const length=Math.floor(audioCtx.sampleRate*.9),buffer=audioCtx.createBuffer(1,length,audioCtx.sampleRate),data=buffer.getChannelData(0);
+ let seed=0x5a17;for(let i=0;i<length;i++){seed=(seed*1664525+1013904223)>>>0;data[i]=((seed/4294967296)*2-1)*(.78+.22*Math.sin(i*.013))}
+ fireworkNoiseBuffer=buffer;
+}
+function playFireworkSound(x=innerWidth*.5,y=innerHeight*.45,level=1){
+ if(!soundOn||!audioCtx||audioCtx.state!=='running')return;
+ ensureFireworkNoise();
+ const t=audioCtx.currentTime,pan=clamp((x/Math.max(1,W)-.5)*1.25,-.8,.8);
+ const master=audioCtx.createGain();master.gain.setValueAtTime(.0001,t);master.gain.exponentialRampToValueAtTime(.72*level,t+.012);master.gain.exponentialRampToValueAtTime(.0001,t+.78);
+ const panner=audioCtx.createStereoPanner?audioCtx.createStereoPanner():null;
+ if(panner){panner.pan.setValueAtTime(pan,t);master.connect(panner);panner.connect(audioCtx.destination)}else master.connect(audioCtx.destination);
+ const boom=audioCtx.createOscillator(),boomGain=audioCtx.createGain(),boomFilter=audioCtx.createBiquadFilter();
+ boom.type='sine';boom.frequency.setValueAtTime(92,t);boom.frequency.exponentialRampToValueAtTime(38,t+.34);
+ boomFilter.type='lowpass';boomFilter.frequency.setValueAtTime(220,t);boomFilter.frequency.exponentialRampToValueAtTime(85,t+.34);
+ boomGain.gain.setValueAtTime(.0001,t);boomGain.gain.exponentialRampToValueAtTime(.16*level,t+.014);boomGain.gain.exponentialRampToValueAtTime(.0001,t+.42);
+ boom.connect(boomFilter);boomFilter.connect(boomGain);boomGain.connect(master);boom.start(t);boom.stop(t+.44);
+ const noise=audioCtx.createBufferSource(),high=audioCtx.createBiquadFilter(),low=audioCtx.createBiquadFilter(),noiseGain=audioCtx.createGain();
+ noise.buffer=fireworkNoiseBuffer;high.type='highpass';high.frequency.setValueAtTime(240,t);high.frequency.exponentialRampToValueAtTime(900,t+.48);
+ low.type='lowpass';low.frequency.setValueAtTime(5200,t);low.frequency.exponentialRampToValueAtTime(2100,t+.62);
+ noiseGain.gain.setValueAtTime(.0001,t);noiseGain.gain.exponentialRampToValueAtTime(.105*level,t+.018);noiseGain.gain.exponentialRampToValueAtTime(.0001,t+.68);
+ noise.connect(high);high.connect(low);low.connect(noiseGain);noiseGain.connect(master);noise.start(t);noise.stop(t+.7);
+ for(let i=0;i<6;i++){
+  const at=t+.055+i*.052+Math.random()*.025,src=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();
+  src.buffer=fireworkNoiseBuffer;src.playbackRate.setValueAtTime(1.5+Math.random()*2.2,at);
+  filter.type='bandpass';filter.frequency.setValueAtTime(1500+Math.random()*3000,at);filter.Q.value=.7+Math.random()*1.4;
+  gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(.018*level,at+.006);gain.gain.exponentialRampToValueAtTime(.0001,at+.095);
+  src.connect(filter);filter.connect(gain);gain.connect(master);src.start(at);src.stop(at+.11);
+ }
+ setTimeout(()=>{try{master.disconnect();if(panner)panner.disconnect()}catch(_){}},950);
+}
 function chime(){if(!audioCtx||audioCtx.state!=='running')return;const notes=[659.25,783.99,987.77,783.99,880,1174.66];let start=audioCtx.currentTime;notes.forEach((hz,i)=>{let osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();osc.type='sine';osc.frequency.value=hz;filter.type='lowpass';filter.frequency.value=2600;gain.gain.setValueAtTime(.0001,start+i*.34);gain.gain.exponentialRampToValueAtTime(.035,start+i*.34+.035);gain.gain.exponentialRampToValueAtTime(.0001,start+i*.34+.62);osc.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);osc.start(start+i*.34);osc.stop(start+i*.34+.68)})}
-document.getElementById('soundBtn').addEventListener('click',async()=>{const b=document.getElementById('soundBtn');if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(!soundOn){await audioCtx.resume();soundOn=true;b.textContent='♫ 声音 ON';b.classList.add('on');chime();soundTimer=setInterval(chime,4300)}else{soundOn=false;b.textContent='♫ 声音 OFF';b.classList.remove('on');clearInterval(soundTimer);await audioCtx.suspend()}});
+document.getElementById('soundBtn').addEventListener('click',async()=>{const b=document.getElementById('soundBtn');if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(!soundOn){await audioCtx.resume();ensureFireworkNoise();soundOn=true;b.textContent='♫ 音效 ON';b.classList.add('on');chime();soundTimer=setInterval(chime,4300)}else{soundOn=false;b.textContent='♫ 音效 OFF';b.classList.remove('on');clearInterval(soundTimer);await audioCtx.suspend()}});
 // Restore a small amount of local preference without sending anything anywhere.
 try{const saved=JSON.parse(localStorage.getItem('winter-letter-settings')||'{}');if(Number.isInteger(saved.theme)&&saved.theme>=0&&saved.theme<themes.length){theme=saved.theme;document.querySelectorAll('.swatch').forEach(x=>x.classList.toggle('active',+x.dataset.theme===theme));document.getElementById('themeName').textContent=themes[theme].name;rebuildBackgroundCache()}}catch(e){}
 setInterval(()=>{try{localStorage.setItem('winter-letter-settings',JSON.stringify({theme}))}catch(e){}},2200);
