@@ -876,7 +876,7 @@ function playFireworkSound(x=innerWidth*.5,y=innerHeight*.45,level=1){
   osc.frequency.setValueAtTime(hz*(.985+Math.random()*.03),at);
   osc.detune.setValueAtTime((Math.random()-.5)*16,at);
   filter.type='lowpass';filter.frequency.value=5600;
-  envelope(gain,.0001+at,.009+Math.random()*.006,.012,duration);
+  envelope(gain,at,.009+Math.random()*.006,.012,duration);
   osc.connect(filter);filter.connect(gain);gain.connect(bus);osc.start(at);osc.stop(at+duration+.02);
  });
  setTimeout(()=>{try{bus.disconnect();if(panner)panner.disconnect()}catch(_){}},2300);
