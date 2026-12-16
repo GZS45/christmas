@@ -207,13 +207,13 @@
 
   .intro{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;flex-direction:column;pointer-events:none;transition:opacity 1.2s,visibility 1.2s}
   .intro.hidden{opacity:0;visibility:hidden}
-  .intro-mark{font-size:9px;letter-spacing:.48em;color:rgba(255,222,241,.52);margin-bottom:18px;animation:tracking 2.6s ease-in-out infinite}
+  .intro-mark{font-size:9px;letter-spacing:.48em;color:rgba(255,222,241,.52);margin-bottom:18px;animation:tracking 2.6s ease-in-out infinite;will-change:opacity,transform}
   .intro-title{font-family:"Songti SC","STSong",serif;font-weight:400;font-size:clamp(22px,3vw,38px);letter-spacing:.32em;color:#fff0f8;text-shadow:0 0 35px rgba(255,153,205,.38);margin-left:.32em}
   .intro-sub{font-family:"Songti SC","STSong",serif;font-size:11px;letter-spacing:.3em;color:rgba(255,222,241,.47);margin-top:18px}
   .progress{width:110px;height:1px;background:rgba(255,228,242,.13);margin-top:26px;overflow:hidden}
   .progress span{display:block;width:100%;height:100%;background:linear-gradient(90deg,transparent,#ffb4d9,transparent);transform:translateX(-100%);animation:progress 4.6s ease-in-out forwards}
   @keyframes progress{to{transform:translateX(100%)}}
-  @keyframes tracking{0%,100%{opacity:.38;letter-spacing:.42em}50%{opacity:.85;letter-spacing:.52em}}
+  @keyframes tracking{0%,100%{opacity:.38;transform:translateY(0)}50%{opacity:.85;transform:translateY(-1px)}}
   @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
   @keyframes panelIn{from{opacity:0;transform:translate(16px,-48%)}to{opacity:1;transform:translate(0,-50%)}}
   @media(max-width:900px){.panel{width:238px;right:14px;padding:17px 15px}.topbar{left:20px}.side-note{left:20px}.title{font-size:clamp(30px,4vw,40px)}}
@@ -367,7 +367,7 @@ const TAU=Math.PI*2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
-let W=innerWidth,H=innerHeight,DPR=1,frame=0,last=0,elapsed=0;
+let W=innerWidth,H=innerHeight,DPR=1,frame=0,last=0,elapsed=0,sceneStarted=false;
 let wallStart=performance.now();
 let rotY=-.28,rotX=-.075,targetRotY=rotY,zoom=1,targetZoom=1;
 let reveal=0,scatter=0,scatterTarget=0,shape=0,theme=0;
@@ -386,7 +386,7 @@ let lastClickBurstAt=0;
 const FIREWORK_LIMIT=240;
 const fireworkBuckets=Array.from({length:20},()=>[]);
 let fireworkSprites=[];
-let packedParticles=null,coreBuckets=[],coreCounts=new Uint32Array(30);
+let packedParticles=null,coreBuckets=[],coreCounts=new Uint32Array(30),activeParticleCount=0;
 const sprites={},ornamentSprites=[];
 let bgCache=null;
 // A steady 60fps ceiling avoids wasting work on high-refresh displays while keeping motion smooth.
@@ -395,7 +395,8 @@ let lastRender=0;
 // Particle quality changes only after repeated missed frame budgets.
 // Core tree particles are never culled; adaptive quality lowers raster resolution and secondary glow work.
 const touchDevice=matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints>1;
-let particleQuality=touchDevice?1:0,slowFrameStreak=0,fastFrameStreak=0;
+const lowPowerDevice=(navigator.hardwareConcurrency||8)<=4;
+let particleQuality=(touchDevice||lowPowerDevice)?1:0,slowFrameStreak=0,fastFrameStreak=0;
 function resizeParticleLayer(){
  const scale=[.94,.84,.74,.64][particleQuality]||.64;
  particleDPR=Math.max(.55,Math.min(DPR,1)*scale);
@@ -410,11 +411,11 @@ function resizeAuroraLayer(){
  auroraLastTime=-Infinity;
 }
 function adaptParticleQuality(frameMs){
- if(frameMs>25){slowFrameStreak++;fastFrameStreak=0}
+ if(frameMs>24){slowFrameStreak++;fastFrameStreak=0}
  else if(frameMs<18.5){fastFrameStreak++;slowFrameStreak=0}
  else{slowFrameStreak=Math.max(0,slowFrameStreak-1);fastFrameStreak=0}
  let changed=false;
- if(slowFrameStreak>=18&&particleQuality<3){particleQuality++;slowFrameStreak=0;changed=true}
+ if(slowFrameStreak>=10&&particleQuality<3){particleQuality++;slowFrameStreak=0;changed=true}
  if(fastFrameStreak>=360&&particleQuality>0){particleQuality--;fastFrameStreak=0;changed=true}
  // Never remove the tree's core particles: adapt only the particle layer's raster scale.
  if(changed)resizeParticleLayer();
@@ -426,6 +427,7 @@ function makeOrnamentSprite(hex){const c=document.createElement('canvas');c.widt
 function hexToRgba(hex,a){let h=hex.replace('#','');let n=parseInt(h,16);return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`}
 function rebuildSprites(){themes.forEach((t,i)=>{t.colors.forEach((c,j)=>sprites[`${i}-${j}`]=makeSprite(c));ornamentSprites[i]=t.orn.map(makeOrnamentSprite)})}
 rebuildSprites();
+const glowSprites=themes.map(t=>makeSprite(t.glow));
 function makeFireworkSprite(hex){
  const c=document.createElement('canvas');c.width=c.height=40;const g=c.getContext('2d');
  const r=g.createRadialGradient(20,20,0,20,20,20);
@@ -462,6 +464,8 @@ function makeParticle(x,y,z,c,size,phase,birth,spark,seed){
  return {x,y,z,c,size,phaseSin:Math.sin(phase),phaseCos:Math.cos(phase),invRadius:1/radius,birth,spark};
 }
 function packParticles(){
+ particles.sort((a,b)=>a.birth-b.birth);
+ activeParticleCount=0;
  const n=particles.length;
  const d={count:n,x:new Float32Array(n),y:new Float32Array(n),z:new Float32Array(n),size:new Float32Array(n),sin:new Float32Array(n),cos:new Float32Array(n),invR:new Float32Array(n),birth:new Float32Array(n),color:new Uint8Array(n),spark:new Uint8Array(n),scatter:new Float32Array(n)};
  for(let i=0;i<n;i++){
@@ -552,7 +556,6 @@ function buildTree(){
  }
  packParticles();
 }
-buildTree();
 function resize(){
  W=innerWidth;H=Math.max(200,innerHeight-footerReserve());
  // Keep the render buffer within a sensible pixel budget on high-resolution displays.
@@ -594,14 +597,14 @@ function updateAuroraCache(t){
  for(let k=0;k<3;k++){
   let yy=H*(.17+k*.105)+Math.sin(t*.16+k*1.9)*H*.025;
   let grad=a.createLinearGradient(0,yy-60,0,yy+100);grad.addColorStop(0,'rgba(0,0,0,0)');grad.addColorStop(.5,hexToRgba(themes[theme].aurora,.065-k*.012));grad.addColorStop(1,'rgba(0,0,0,0)');
-  a.beginPath();a.moveTo(-80,yy);a.bezierCurveTo(W*.22,yy-100+Math.sin(t*.18+k)*55,W*.62,yy+95+Math.cos(t*.15+k)*45,W+100,yy-30);a.lineWidth=100-k*17;a.strokeStyle=grad;a.shadowColor=themes[theme].aurora;a.shadowBlur=48;a.stroke();
+  a.beginPath();a.moveTo(-80,yy);a.bezierCurveTo(W*.22,yy-100+Math.sin(t*.18+k)*55,W*.62,yy+95+Math.cos(t*.15+k)*45,W+100,yy-30);a.lineWidth=100-k*17;a.strokeStyle=grad;a.shadowColor=themes[theme].aurora;a.shadowBlur=30;a.stroke();
  }
  a.restore();auroraLastTime=t;auroraTheme=theme;
 }
 function drawBackground(t){
  if(bgCache)ctx.drawImage(bgCache,0,0,W,H);
  // The aurora is visually continuous but expensive to blur; refresh it at 20fps and composite at display rate.
- if(t-auroraLastTime>(particleQuality>=2?.15:.09)||auroraTheme!==theme)updateAuroraCache(t);
+ if(t-auroraLastTime>(particleQuality>=2?.17:.11)||auroraTheme!==theme)updateAuroraCache(t);
  ctx.drawImage(auroraCanvas,0,0,W,H);
  for(const s of stars){let a=s.a*(.55+.45*Math.sin(t*s.s+s.p));ctx.fillStyle=`rgba(255,232,247,${a})`;ctx.beginPath();ctx.arc(s.x,s.y,s.r*(.8+.2*Math.sin(t+s.p)),0,TAU);ctx.fill()}
 }
@@ -615,10 +618,12 @@ function drawTreeParticles(t){
  const a22=t*2.2,s22=Math.sin(a22),c22=Math.cos(a22);
  const a28=t*2.8,s28=Math.sin(a28),c28=Math.cos(a28);
  const a17=t*1.7,s17=Math.sin(a17),c17=Math.cos(a17);
+ while(activeParticleCount<n && d.birth[activeParticleCount]<=build)activeParticleCount++;
+ const drawCount=activeParticleCount;
  const buildComplete=build>=.999;
- const haloStride=[24,30,38,48][particleQuality];
- for(let i=0;i<n;i++){
-  const birth=d.birth[i];if(birth>build)continue;
+ const haloStride=[28,34,42,52][particleQuality];
+ for(let i=0;i<drawCount;i++){
+  const birth=d.birth[i];
   const phaseSin=d.sin[i],phaseCos=d.cos[i];
   const wave155=s155*phaseCos+c155*phaseSin,tw=.65+.35*wave155;
   const sc=scatter,drift=sc*d.scatter[i];
@@ -650,8 +655,8 @@ function drawTreeParticles(t){
  // Fine spiral garland remains continuous, with a slightly reduced number of animated glints under load.
  ctx.globalAlpha=.78*build;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();
  let first=true;for(let i=0;i<garland.length;i+=2){let p=garland[i],q=project({x:p.x,y:p.y,z:p.z});if(first){ctx.moveTo(q.x,q.y);first=false}else ctx.lineTo(q.x,q.y)}
- let rg=ctx.createLinearGradient(W*.34,H*.8,W*.59,H*.19);rg.addColorStop(0,hexToRgba(pal.glow,.12));rg.addColorStop(.45,pal.ribbon);rg.addColorStop(1,hexToRgba(pal.star,.92));ctx.strokeStyle=rg;ctx.lineWidth=2.2;ctx.shadowColor=pal.glow;ctx.shadowBlur=particleQuality>=2?0:8;ctx.stroke();
- ctx.globalAlpha=.5*build;ctx.lineWidth=5;ctx.shadowBlur=particleQuality>=2?0:12;ctx.strokeStyle=hexToRgba(pal.glow,.16);ctx.stroke();
+ let rg=ctx.createLinearGradient(W*.34,H*.8,W*.59,H*.19);rg.addColorStop(0,hexToRgba(pal.glow,.12));rg.addColorStop(.45,pal.ribbon);rg.addColorStop(1,hexToRgba(pal.star,.92));ctx.strokeStyle=rg;ctx.lineWidth=2.2;ctx.shadowColor=pal.glow;ctx.shadowBlur=0;ctx.stroke();
+ ctx.globalAlpha=.5*build;ctx.lineWidth=5;ctx.shadowBlur=0;ctx.strokeStyle=hexToRgba(pal.glow,.16);ctx.stroke();
  const glintCount=particleQuality>=2?5:9;
  for(let i=0;i<glintCount;i++){let idx=Math.floor(((t*.07+i/glintCount)%1)*garland.length),p=garland[idx],q=project(p);let pulse=1+Math.sin(t*3+i)*.45;drawSprite(q.x,q.y,14*pulse,sprites[`${theme}-3`],.78*build)}
  for(let i=0;i<twinkles.length;i+=(particleQuality>=2?2:1)){const p=twinkles[i],q=project(p),pulse=.45+.55*Math.sin(t*2.2+p.phase);ctx.globalAlpha=pulse*.65*build;ctx.fillStyle=pal.star;ctx.fillRect(q.x,q.y,p.size,p.size)}
@@ -664,8 +669,8 @@ function drawTreeLayer(t){
  drawTreeParticles(t);
 }
 function drawTopStar(t){if(reveal<.6)return;const pal=themes[theme],q=project({x:0,y:3.34,z:0});let pulse=1+.08*Math.sin(t*2.2);ctx.save();ctx.globalCompositeOperation='lighter';
- let glow=ctx.createRadialGradient(q.x,q.y,1,q.x,q.y,54*pulse);glow.addColorStop(0,hexToRgba(pal.star,.9));glow.addColorStop(.18,hexToRgba(pal.glow,.38));glow.addColorStop(1,'rgba(255,180,220,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(q.x,q.y,54*pulse,0,TAU);ctx.fill();
- ctx.translate(q.x,q.y);ctx.rotate(t*.09);ctx.shadowColor=pal.star;ctx.shadowBlur=22;let grad=ctx.createLinearGradient(-16,-18,17,18);grad.addColorStop(0,'#fff');grad.addColorStop(.48,pal.star);grad.addColorStop(1,pal.glow);ctx.fillStyle=grad;ctx.beginPath();for(let i=0;i<10;i++){let a=-Math.PI/2+i*Math.PI/5,r=i%2===0?17:7.2;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=.8;ctx.stroke();
+ drawSprite(q.x,q.y,112*pulse,glowSprites[theme],.46);
+ ctx.translate(q.x,q.y);ctx.rotate(t*.09);let grad=ctx.createLinearGradient(-16,-18,17,18);grad.addColorStop(0,'#fff');grad.addColorStop(.48,pal.star);grad.addColorStop(1,pal.glow);ctx.fillStyle=grad;ctx.beginPath();for(let i=0;i<10;i++){let a=-Math.PI/2+i*Math.PI/5,r=i%2===0?17:7.2;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill();ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=.8;ctx.stroke();
  ctx.rotate(-t*.09);ctx.strokeStyle=hexToRgba(pal.star,.48);ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-30,0);ctx.lineTo(30,0);ctx.moveTo(0,-30);ctx.lineTo(0,30);ctx.stroke();ctx.restore();
 }
 function projectPoint(x,y,z){return project({x,y,z})}
@@ -726,7 +731,7 @@ function burst(x,y,power=1,mode='show'){
   fireworks.push({x,y,vx:Math.cos(a)*s*45,vy:Math.sin(a)*s*45,gravity:25,life,max:life,r:.9+rand()*1.45,ci});
  }
 }
-function drawComet(t){if(t>5.5)return;let p=smooth(.7,5.3,t);let x=lerp(W*.18,treeCX(),p),y=lerp(H*.72,H*.15,p)-Math.sin(p*Math.PI)*H*.08;ctx.save();ctx.globalCompositeOperation='lighter';let g=ctx.createRadialGradient(x,y,0,x,y,36);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.15,hexToRgba(themes[theme].glow,.65));g.addColorStop(1,'rgba(255,170,220,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,36,0,TAU);ctx.fill();ctx.strokeStyle=hexToRgba(themes[theme].ribbon,.7);ctx.lineWidth=2;ctx.shadowColor=themes[theme].glow;ctx.shadowBlur=16;ctx.beginPath();ctx.moveTo(x-90*(1-p),y+60*(1-p));ctx.quadraticCurveTo(x-38,y+32,x,y);ctx.stroke();ctx.restore()}
+function drawComet(t){if(t>5.5)return;let p=smooth(.7,5.3,t);let x=lerp(W*.18,treeCX(),p),y=lerp(H*.72,H*.15,p)-Math.sin(p*Math.PI)*H*.08;ctx.save();ctx.globalCompositeOperation='lighter';drawSprite(x,y,76,glowSprites[theme],.82);ctx.globalAlpha=1;ctx.strokeStyle=hexToRgba(themes[theme].ribbon,.78);ctx.lineWidth=2;ctx.shadowBlur=0;ctx.beginPath();ctx.moveTo(x-90*(1-p),y+60*(1-p));ctx.quadraticCurveTo(x-38,y+32,x,y);ctx.stroke();ctx.globalAlpha=.24;ctx.lineWidth=6;ctx.stroke();ctx.restore()}
 function drawText(t){let a=smooth(2.2,5.3,t);ctx.save();ctx.globalAlpha=a;ctx.textAlign='center';ctx.fillStyle='rgba(255,236,247,.84)';ctx.font='400 11px "Songti SC","STSong",serif';ctx.letterSpacing='3px';ctx.shadowColor='rgba(255,171,217,.35)';ctx.shadowBlur=16;ctx.fillText(customWish||'愿你被温柔照亮',treeCX(),(W<=650?H*.69:H*.9));ctx.shadowBlur=0;ctx.fillStyle='rgba(255,226,241,.38)';ctx.font='9px Georgia,serif';ctx.letterSpacing='5px';ctx.fillText('MERRY CHRISTMAS',treeCX(),(W<=650?H*.72:H*.935));ctx.restore()}
 function render(now){
  if(document.hidden)return;
@@ -743,8 +748,20 @@ function render(now){
  frame=requestAnimationFrame(render);
  }catch(error){document.body.classList.remove("live-render");console.error("Christmas renderer:",error);}
 }
-frame=requestAnimationFrame(render);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(frame);last=0;lastRender=0}else{last=0;lastRender=0;frame=requestAnimationFrame(render)}});
+function startScene(){
+ if(sceneStarted)return;
+ sceneStarted=true;
+ buildTree();
+ wallStart=performance.now();
+ last=0;lastRender=0;
+ frame=requestAnimationFrame(render);
+}
+if('requestIdleCallback' in window){
+ requestIdleCallback(startScene,{timeout:350});
+}else{
+ setTimeout(startScene,80);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(frame);last=0;lastRender=0}else{last=0;lastRender=0;if(sceneStarted)frame=requestAnimationFrame(render)}});
 document.getElementById('controlsToggle').addEventListener('click',e=>{const open=document.querySelector('.panel').classList.toggle('mobile-open');e.currentTarget.setAttribute('aria-expanded',String(open));e.currentTarget.textContent=open?'关闭面板':'✦ 定制圣诞树'});
 // Pointer / touch interaction.
 const pointers=new Map();let pinchDistance=0,hadPinch=false,rotateTimer;
@@ -757,7 +774,7 @@ canvas.addEventListener('wheel',e=>{e.preventDefault();targetZoom=clamp(targetZo
 function showToast(text){const el=document.getElementById('toast');el.textContent=text;el.classList.add('show');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>el.classList.remove('show'),1900)}
 document.getElementById('scatterBtn').addEventListener('click',()=>{scatterTarget=scatterTarget>.5?0:1;document.getElementById('scatterBtn').textContent=scatterTarget>.5?'✧ 粒子归来':'✧ 星尘散开';if(scatterTarget<.5)showToast('星尘正在回到树的形状')});
 document.getElementById('fireBtn').addEventListener('click',()=>{burst(treeCX(),H*.34,1.25,'show');burst(W*.36,H*.43,.72,'show');burst(W*.59,H*.46,.72,'show');showToast('给冬夜放一场小小的烟花 ✦')});
-document.getElementById('restartBtn').addEventListener('click',()=>{wallStart=performance.now();elapsed=0;reveal=0;scatterTarget=0;scatter=0;targetRotY=-.28;rotY=-.28;document.getElementById('intro').classList.remove('hidden');document.getElementById('hint').style.opacity=0;showToast('星光正在重新汇聚…')});
+document.getElementById('restartBtn').addEventListener('click',()=>{wallStart=performance.now();elapsed=0;reveal=0;activeParticleCount=0;scatterTarget=0;scatter=0;targetRotY=-.28;rotY=-.28;document.getElementById('intro').classList.remove('hidden');document.getElementById('hint').style.opacity=0;showToast('星光正在重新汇聚…')});
 document.getElementById('posterBtn').addEventListener('click',()=>{const a=document.createElement('a');a.download='星光来信_圣诞树.png';a.href=canvas.toDataURL('image/png');a.click();showToast('海报已为你准备好 ✦')});
 document.querySelectorAll('.swatch').forEach(btn=>btn.addEventListener('click',()=>{theme=+btn.dataset.theme;document.querySelectorAll('.swatch').forEach(x=>x.classList.toggle('active',x===btn));document.getElementById('themeName').textContent=themes[theme].name;rebuildBackgroundCache();auroraLastTime=-Infinity;showToast('换一束星光，换一种心情') }));
 document.querySelectorAll('.mini-btn').forEach(btn=>btn.addEventListener('click',()=>{shape=+btn.dataset.shape;document.querySelectorAll('.mini-btn').forEach(x=>x.classList.toggle('active',x===btn));buildTree();reveal=1;showToast(['经典冷杉已点亮','星河旋涡已展开','心愿之树已成形'][shape])}));
